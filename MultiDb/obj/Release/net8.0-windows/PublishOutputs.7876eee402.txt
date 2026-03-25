@@ -1,0 +1,8 @@
+C:\PROJECT_LCM\MultiDb\MultiDb\bin\Release\net8.0-windows\publish\MultiDb.exe
+C:\PROJECT_LCM\MultiDb\MultiDb\bin\Release\net8.0-windows\publish\MultiDb.dll
+C:\PROJECT_LCM\MultiDb\MultiDb\bin\Release\net8.0-windows\publish\MultiDb.deps.json
+C:\PROJECT_LCM\MultiDb\MultiDb\bin\Release\net8.0-windows\publish\MultiDb.runtimeconfig.json
+C:\PROJECT_LCM\MultiDb\MultiDb\bin\Release\net8.0-windows\publish\MultiDb.pdb
+C:\PROJECT_LCM\MultiDb\MultiDb\bin\Release\net8.0-windows\publish\Microsoft.Extensions.DependencyInjection.Abstractions.dll
+C:\PROJECT_LCM\MultiDb\MultiDb\bin\Release\net8.0-windows\publish\Microsoft.Extensions.Logging.Abstractions.dll
+C:\PROJECT_LCM\MultiDb\MultiDb\bin\Release\net8.0-windows\publish\Npgsql.dll

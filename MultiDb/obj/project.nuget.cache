@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "dgSpecHash": "SrgAigmsl5Q=",
+  "success": true,
+  "projectFilePath": "C:\\PROJECT_LCM\\MultiDb\\postgres-run\\MultiDb\\MultiDb.csproj",
+  "expectedPackageFiles": [
+    "C:\\Users\\BASEBS\\.nuget\\packages\\microsoft.extensions.dependencyinjection.abstractions\\8.0.2\\microsoft.extensions.dependencyinjection.abstractions.8.0.2.nupkg.sha512",
+    "C:\\Users\\BASEBS\\.nuget\\packages\\microsoft.extensions.logging.abstractions\\8.0.2\\microsoft.extensions.logging.abstractions.8.0.2.nupkg.sha512",
+    "C:\\Users\\BASEBS\\.nuget\\packages\\microsoft.visualbasic\\10.3.0\\microsoft.visualbasic.10.3.0.nupkg.sha512",
+    "C:\\Users\\BASEBS\\.nuget\\packages\\npgsql\\9.0.4\\npgsql.9.0.4.nupkg.sha512"
+  ],
+  "logs": []
+}

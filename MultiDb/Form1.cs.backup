@@ -1,0 +1,650 @@
+using System;
+using System.Collections.Generic;
+using System.Data;
+using System.Drawing;
+using System.IO;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using Npgsql;
+using System.Text.Json;
+using System.Diagnostics;
+using System.Linq;
+using System.Text;
+
+namespace MultiDb
+{
+    public partial class Form1 : Form
+  {
+        // UI controls
+        private TextBox txtQuery;
+        private TextBox txtFile;
+        private Button btnBrowse;
+ private TextBox txtDbPattern;
+      private Button btnExecute;
+        private Button btnCancel;
+        private CheckBox chkRollback;
+        private ListBox lstLog;
+        private TextBox txtHost;
+        private TextBox txtPort;
+        private TextBox txtUser;
+        private TextBox txtPassword;
+        private Button btnSaveConn;
+    private Button btnTestConnection;
+        private Button btnTogglePassword;
+      private Label lblHost;
+        private Label lblPort;
+        private Label lblUser;
+        private Label lblPassword;
+    private Label lblDbPattern;
+   private Label lblQuery;
+private DataGridView dgvLogs;
+  private GroupBox grpLogs;
+private Button btnClearLogs;
+        private Button btnExportLogs;
+        private Button btnFilterLogs;
+      private ProgressBar prgExecution;
+private Label lblProgress;
+    private NumericUpDown numBatchSize;
+        private Label lblBatchSize;
+        private Label lblTotalAffected;
+        private Label lblExecutionTime;
+        private ToolTip toolTip;
+  private StatusStrip statusStrip;
+        private ToolStripStatusLabel statusLabel;
+     private ToolStripDropDownButton statusDatabaseCount;
+     
+        // New advanced UI controls
+  private ComboBox cmbProfiles;
+    private Button btnSaveProfile;
+   private Button btnDeleteProfile;
+        private ComboBox cmbQueryHistory;
+     private Button btnLoadHistory;
+        private TextBox txtLogSearch;
+        private Panel pnlStatistics;
+        private Label lblStatsSuccessCount;
+        private Label lblStatsErrorCount;
+        private Label lblStatsAvgDuration;
+        private ContextMenuStrip contextMenuLogs;
+private Panel pnlConnectionCollapse;
+        private Button btnCollapseConnection;
+        private bool isConnectionCollapsed = false;
+
+        // Connection settings
+    private string host = "localhost";
+        private string user = "postgres";
+        private string password = "your_password";
+    private int port = 5432;
+        private const string ConnSettingsFile = "DbConnectionSettings.json";
+        private const string ProfilesFile = "ConnectionProfiles.json";
+        private const string QueryHistoryFile = "QueryHistory.json";
+        private int totalRowsAffected;
+      private bool isPasswordVisible = false;
+ private CancellationTokenSource cancellationTokenSource;
+        
+  // Statistics
+        private int successCount = 0;
+  private int errorCount = 0;
+  private List<TimeSpan> executionDurations = new List<TimeSpan>();
+        private List<string> queryHistory = new List<string>();
+ private Dictionary<string, ConnectionProfile> connectionProfiles = new Dictionary<string, ConnectionProfile>();
+
+        public Form1()
+        {
+   InitializeComponent();
+         InitializeCustomUI();
+  LoadConnectionSettings();
+ LoadProfiles();
+LoadQueryHistory();
+        }
+
+        private void InitializeCustomUI()
+        {
+ // Initialize ToolTip
+      toolTip = new ToolTip();
+            toolTip.AutoPopDelay = 5000;
+            toolTip.InitialDelay = 500;
+ toolTip.ReshowDelay = 100;
+
+// Set form properties - Start maximized for full screen
+     this.WindowState = FormWindowState.Maximized;
+   this.FormBorderStyle = FormBorderStyle.Sizable;
+     this.MinimumSize = new Size(1000, 700);
+     this.StartPosition = FormStartPosition.CenterScreen;
+  this.Text = "MultiDb Query Executor";
+     this.Padding = new Padding(15);
+    this.AllowDrop = true;
+            this.DragEnter += Form1_DragEnter;
+  this.DragDrop += Form1_DragDrop;
+
+      // Improved layout constants
+  const int labelWidth = 110;
+   const int controlWidth = 480;
+       const int spacing = 12;
+       const int groupPadding = 18;
+            const int buttonHeight = 32;
+       int currentY = groupPadding;
+
+  // Connection Info Group
+      var grpConnection = new GroupBox
+       {
+     Text = "Connection Info",
+        Location = new Point(groupPadding, currentY),
+       Width = labelWidth + controlWidth + (groupPadding * 2) + 10,
+     Height = 240,
+           Padding = new Padding(groupPadding),
+ Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
+  };
+
+   // Collapse button
+  btnCollapseConnection = new Button
+         {
+      Text = "▲",
+    Location = new Point(grpConnection.Width - 38, 12),
+     Width = 28,
+   Height = 22,
+     FlatStyle = FlatStyle.Flat,
+      Cursor = Cursors.Hand,
+       Anchor = AnchorStyles.Top | AnchorStyles.Right,
+    Font = new Font("Segoe UI", 9)
+            };
+    btnCollapseConnection.FlatAppearance.BorderSize = 0;
+   btnCollapseConnection.Click += BtnCollapseConnection_Click;
+            toolTip.SetToolTip(btnCollapseConnection, "Collapse/Expand section");
+  grpConnection.Controls.Add(btnCollapseConnection);
+
+ // Connection profile selector
+            currentY = 32;
+       var lblProfile = new Label
+       {
+    Text = "Profile:",
+ Location = new Point(groupPadding, currentY),
+     Width = labelWidth,
+              TextAlign = ContentAlignment.MiddleRight
+    };
+      grpConnection.Controls.Add(lblProfile);
+
+ cmbProfiles = new ComboBox
+            {
+  Location = new Point(labelWidth + groupPadding, currentY),
+  Width = controlWidth - 130,
+    DropDownStyle = ComboBoxStyle.DropDownList,
+     Height = 26,
+    Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
+        };
+            cmbProfiles.SelectedIndexChanged += CmbProfiles_SelectedIndexChanged;
+      toolTip.SetToolTip(cmbProfiles, "Select a saved connection profile");
+     grpConnection.Controls.Add(cmbProfiles);
+
+            // Improved icon buttons with better size and styling
+       btnSaveProfile = CreateIconButton("💾 Save", cmbProfiles.Right + 8, currentY - 2, 70, false);
+       btnSaveProfile.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+    btnSaveProfile.Click += BtnSaveProfile_Click;
+          toolTip.SetToolTip(btnSaveProfile, "Save current connection as profile");
+        grpConnection.Controls.Add(btnSaveProfile);
+
+        btnDeleteProfile = CreateIconButton("🗑 Del", btnSaveProfile.Right + 5, currentY - 2, 60, false);
+ btnDeleteProfile.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+      btnDeleteProfile.Click += BtnDeleteProfile_Click;
+   toolTip.SetToolTip(btnDeleteProfile, "Delete selected profile");
+       grpConnection.Controls.Add(btnDeleteProfile);
+
+          currentY += 36;
+
+   // Add connection fields with right-aligned labels
+ AddLabelAndTextBox(grpConnection, "Host:", ref lblHost, ref txtHost, groupPadding, currentY, labelWidth, controlWidth);
+  toolTip.SetToolTip(txtHost, "Database server hostname or IP address (e.g., localhost, 192.168.1.100)");
+
+         currentY += 32;
+      AddLabelAndTextBox(grpConnection, "Port:", ref lblPort, ref txtPort, groupPadding, currentY, labelWidth, controlWidth);
+      // FIX: Ensure port shows default value
+    txtPort.Text = "5432";
+     toolTip.SetToolTip(txtPort, "PostgreSQL port number (default: 5432)");
+
+   currentY += 32;
+   AddLabelAndTextBox(grpConnection, "Username:", ref lblUser, ref txtUser, groupPadding, currentY, labelWidth, controlWidth);
+   toolTip.SetToolTip(txtUser, "Database username for authentication");
+
+    currentY += 32;
+   AddLabelAndTextBox(grpConnection, "Password:", ref lblPassword, ref txtPassword, groupPadding, currentY, labelWidth, controlWidth - 38);
+txtPassword.UseSystemPasswordChar = true;
+     toolTip.SetToolTip(txtPassword, "Database password (will be saved locally)");
+
+   // Add password toggle button
+            btnTogglePassword = new Button
+     {
+      Text = "👁",
+       Location = new Point(labelWidth + groupPadding + controlWidth - 33, currentY - 1),
+    Width = 32,
+       Height = 24,
+   FlatStyle = FlatStyle.Flat,
+     Cursor = Cursors.Hand,
+  Font = new Font("Segoe UI", 10),
+  Anchor = AnchorStyles.Top | AnchorStyles.Right
+        };
+   btnTogglePassword.FlatAppearance.BorderColor = Color.FromArgb(200, 200, 200);
+        btnTogglePassword.Click += BtnTogglePassword_Click;
+   toolTip.SetToolTip(btnTogglePassword, "Show/Hide password");
+            grpConnection.Controls.Add(btnTogglePassword);
+
+  // Save Connection and Test Connection buttons - Better sizing
+      btnSaveConn = CreateStyledButton("&Save", labelWidth + groupPadding, currentY + 38, 150, buttonHeight, false);
+            btnSaveConn.Click += BtnSaveConn_Click;
+  grpConnection.Controls.Add(btnSaveConn);
+
+         btnTestConnection = CreateStyledButton("&Test Connection", btnSaveConn.Right + 12, currentY + 38, 150, buttonHeight, false);
+   btnTestConnection.Click += async (s, e) => await TestConnectionAsync();
+        grpConnection.Controls.Add(btnTestConnection);
+
+  this.Controls.Add(grpConnection);
+    currentY = grpConnection.Bottom + spacing;
+
+       // Query Execution Group
+       var grpQuery = new GroupBox
+            {
+     Text = "Query Execution",
+   Location = new Point(groupPadding, currentY),
+            Width = labelWidth + controlWidth + (groupPadding * 2) + 10,
+         Height = 320,
+        Padding = new Padding(groupPadding),
+ Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
+};
+
+        currentY = 32;
+
+    // Query History
+ var lblHistory = new Label
+    {
+     Text = "History:",
+   Location = new Point(groupPadding, currentY),
+    Width = labelWidth,
+ TextAlign = ContentAlignment.MiddleRight
+    };
+grpQuery.Controls.Add(lblHistory);
+
+       cmbQueryHistory = new ComboBox
+    {
+    Location = new Point(labelWidth + groupPadding, currentY),
+   Width = controlWidth - 102,
+     Height = 26,
+    DropDownStyle = ComboBoxStyle.DropDownList,
+ Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
+  };
+    toolTip.SetToolTip(cmbQueryHistory, "Select from recent queries");
+          grpQuery.Controls.Add(cmbQueryHistory);
+
+   btnLoadHistory = CreateStyledButton("📥 &Load", cmbQueryHistory.Right + 8, currentY - 2, 90, buttonHeight, false);
+     btnLoadHistory.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+      btnLoadHistory.Click += BtnLoadHistory_Click;
+            toolTip.SetToolTip(btnLoadHistory, "Load selected query from history");
+   grpQuery.Controls.Add(btnLoadHistory);
+
+  currentY += 36;
+
+     // DB Pattern
+      AddLabelAndTextBox(grpQuery, "DB Pattern: *", ref lblDbPattern, ref txtDbPattern, groupPadding, currentY, labelWidth, controlWidth);
+ toolTip.SetToolTip(txtDbPattern, "Enter regex pattern to match databases (e.g., '^mydb_.*' for databases starting with 'mydb_')");
+
+   currentY += 32;
+
+        // Add batch size control
+         lblBatchSize = new Label
+     {
+      Text = "Batch Size:",
+    Location = new Point(groupPadding, currentY),
+        Width = labelWidth,
+    TextAlign = ContentAlignment.MiddleRight
+        };
+ grpQuery.Controls.Add(lblBatchSize);
+
+  numBatchSize = new NumericUpDown
+    {
+        Location = new Point(labelWidth + groupPadding, currentY),
+       Width = 100,
+ Height = 24,
+            Minimum = 1,
+  Maximum = 1000,
+   Value = 10,
+          BorderStyle = BorderStyle.FixedSingle
+     };
+    toolTip.SetToolTip(numBatchSize, "Number of rows to process per batch operation");
+            grpQuery.Controls.Add(numBatchSize);
+ currentY += 32;
+
+            // Query
+   lblQuery = new Label
+   {
+            Text = "Query: *",
+        Location = new Point(groupPadding, currentY),
+       Width = labelWidth,
+      TextAlign = ContentAlignment.MiddleRight
+   };
+  grpQuery.Controls.Add(lblQuery);
+
+        txtQuery = new TextBox
+  {
+             Location = new Point(labelWidth + groupPadding, currentY),
+       Width = controlWidth,
+     Height = 90,
+     Multiline = true,
+   ScrollBars = ScrollBars.Vertical,
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+          Font = new Font("Consolas", 9)
+     };
+     toolTip.SetToolTip(txtQuery, "Enter SQL query to execute on matched databases. Use @batchSize parameter if needed. Drag & drop SQL files here!");
+    txtQuery.AllowDrop = true;
+      txtQuery.DragEnter += TxtQuery_DragEnter;
+       txtQuery.DragDrop += TxtQuery_DragDrop;
+  grpQuery.Controls.Add(txtQuery);
+     currentY += txtQuery.Height + spacing;
+
+      // File selection
+            txtFile = new TextBox
+     {
+  Location = new Point(labelWidth + groupPadding, currentY),
+          Width = controlWidth - 102,
+     Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
+        };
+    toolTip.SetToolTip(txtFile, "Path to SQL file to load (or drag & drop file anywhere)");
+   grpQuery.Controls.Add(txtFile);
+
+       btnBrowse = CreateStyledButton("&Browse...", txtFile.Right + 8, currentY, 90, buttonHeight, false);
+       btnBrowse.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+          btnBrowse.Click += BtnBrowse_Click;
+       grpQuery.Controls.Add(btnBrowse);
+            currentY += 32;
+
+      // Rollback checkbox
+         chkRollback = new CheckBox
+   {
+    Text = "Rollback on error",
+     Location = new Point(labelWidth + groupPadding, currentY),
+     AutoSize = true
+};
+          toolTip.SetToolTip(chkRollback, "Roll back transaction if any error occurs during execution");
+    grpQuery.Controls.Add(chkRollback);
+
+       // Execute and Cancel buttons - Equal width, better spacing
+       int execButtonWidth = (controlWidth - 8) / 2;
+            btnExecute = CreateStyledButton("▶ &Execute", labelWidth + groupPadding, currentY + 38, execButtonWidth, buttonHeight, true);
+    btnExecute.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+      btnExecute.Click += BtnExecute_Click;
+    grpQuery.Controls.Add(btnExecute);
+
+            // Cancel button with softer color
+    btnCancel = CreateStyledButton("⏹ &Cancel", btnExecute.Right + 8, currentY + 38, execButtonWidth, buttonHeight, false);
+       btnCancel.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+      btnCancel.Enabled = false;
+  btnCancel.Click += BtnCancel_Click;
+  btnCancel.BackColor = Color.FromArgb(240, 80, 80); // Softer red
+     btnCancel.ForeColor = Color.White;
+     btnCancel.FlatAppearance.BorderColor = Color.FromArgb(200, 60, 60);
+        toolTip.SetToolTip(btnCancel, "Cancel the current execution");
+            grpQuery.Controls.Add(btnCancel);
+
+        currentY += 38;
+
+// Add progress bar and label
+ lblProgress = new Label
+            {
+   Text = "Progress:",
+        Location = new Point(labelWidth + groupPadding, currentY),
+    AutoSize = true
+      };
+    grpQuery.Controls.Add(lblProgress);
+
+      prgExecution = new ProgressBar
+{
+           Location = new Point(labelWidth + groupPadding + 72, currentY),
+  Width = controlWidth - 72,
+ Height = 22,
+Style = ProgressBarStyle.Continuous,
+           Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
+      };
+ grpQuery.Controls.Add(prgExecution);
+
+this.Controls.Add(grpQuery);
+      currentY = grpQuery.Bottom + spacing;
+
+        // Statistics Panel - Improved height and spacing
+ pnlStatistics = new Panel
+      {
+      Location = new Point(groupPadding, currentY),
+        Width = labelWidth + controlWidth + (groupPadding * 2) + 10,
+  Height = 70,
+    BorderStyle = BorderStyle.FixedSingle,
+   BackColor = Color.FromArgb(250, 250, 250),
+ Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
+      };
+
+     var lblStatsTitle = new Label
+    {
+  Text = "📊 Session Statistics",
+        Location = new Point(12, 8),
+           AutoSize = true,
+    Font = new Font(Font.FontFamily, Font.Size, FontStyle.Bold)
+     };
+ pnlStatistics.Controls.Add(lblStatsTitle);
+
+            lblStatsSuccessCount = new Label
+            {
+ Text = "✓ Success: 0",
+  Location = new Point(12, 35),
+         AutoSize = true,
+     ForeColor = Color.DarkGreen,
+    Font = new Font(Font.FontFamily, Font.Size + 0.5f, FontStyle.Regular)
+        };
+   pnlStatistics.Controls.Add(lblStatsSuccessCount);
+
+        lblStatsErrorCount = new Label
+            {
+    Text = "✗ Errors: 0",
+  Location = new Point(160, 35),
+        AutoSize = true,
+       ForeColor = Color.DarkRed,
+      Font = new Font(Font.FontFamily, Font.Size + 0.5f, FontStyle.Regular)
+        };
+   pnlStatistics.Controls.Add(lblStatsErrorCount);
+
+ lblStatsAvgDuration = new Label
+     {
+    Text = "⏱ Avg Time: 0.000s",
+  Location = new Point(310, 35),
+       AutoSize = true,
+    ForeColor = Color.DarkBlue,
+ Font = new Font(Font.FontFamily, Font.Size + 0.5f, FontStyle.Regular)
+};
+       pnlStatistics.Controls.Add(lblStatsAvgDuration);
+
+         this.Controls.Add(pnlStatistics);
+      currentY = pnlStatistics.Bottom + spacing;
+
+         // Execution Logs Group - Calculate remaining height
+            int remainingHeight = this.ClientSize.Height - currentY - spacing - 30; // 30 for status bar
+            
+            grpLogs = new GroupBox
+   {
+          Text = "Execution Logs",
+   Location = new Point(groupPadding, currentY),
+  Width = labelWidth + controlWidth + (groupPadding * 2) + 10,
+      Height = Math.Max(250, remainingHeight),
+       Padding = new Padding(groupPadding),
+ Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right
+         };
+
+  // Search/Filter box
+    txtLogSearch = new TextBox
+        {
+       Location = new Point(groupPadding, 22),
+Width = 210,
+     PlaceholderText = "🔍 Search logs..."
+       };
+   txtLogSearch.TextChanged += TxtLogSearch_TextChanged;
+    toolTip.SetToolTip(txtLogSearch, "Type to filter logs by any column");
+            grpLogs.Controls.Add(txtLogSearch);
+
+         // Filter button
+    btnFilterLogs = CreateStyledButton("🔽 Filter", txtLogSearch.Right + 8, 20, 90, buttonHeight, false);
+  btnFilterLogs.Click += BtnFilterLogs_Click;
+            toolTip.SetToolTip(btnFilterLogs, "Show filter options");
+     grpLogs.Controls.Add(btnFilterLogs);
+
+// Export logs button
+        btnExportLogs = CreateStyledButton("E&xport", grpLogs.Width - 200 - groupPadding, 20, 90, buttonHeight, false);
+      btnExportLogs.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+       btnExportLogs.Click += ExportLogs_Click;
+          grpLogs.Controls.Add(btnExportLogs);
+
+            // Clear logs button
+          btnClearLogs = CreateStyledButton("C&lear", grpLogs.Width - 100 - groupPadding, 20, 90, buttonHeight, false);
+    btnClearLogs.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+     btnClearLogs.Click += (s, e) =>
+ {
+    dgvLogs.Rows.Clear();
+  totalRowsAffected = 0;
+ lblTotalAffected.Text = "Total Rows Affected: 0";
+  lblExecutionTime.Text = "Execution Time: 00:00:00";
+    ResetStatistics();
+        UpdateStatusLabel("Logs cleared");
+  };
+    grpLogs.Controls.Add(btnClearLogs);
+
+          // Add total affected rows label before the logs grid
+      lblTotalAffected = new Label
+{
+          Text = "Total Rows Affected: 0",
+      Location = new Point(groupPadding, 58),
+        AutoSize = true,
+   Font = new Font(Font.FontFamily, Font.Size, FontStyle.Bold)
+    };
+         grpLogs.Controls.Add(lblTotalAffected);
+
+ // Add execution time label
+   lblExecutionTime = new Label
+         {
+      Text = "Execution Time: 00:00:00",
+    Location = new Point(lblTotalAffected.Right + 50, 58),
+AutoSize = true,
+ Font = new Font(Font.FontFamily, Font.Size, FontStyle.Bold)
+          };
+grpLogs.Controls.Add(lblExecutionTime);
+
+    // Context menu for DataGridView
+  contextMenuLogs = new ContextMenuStrip();
+  var menuCopyRow = new ToolStripMenuItem("Copy Row", null, (s, e) => CopySelectedRow());
+     var menuCopyCell = new ToolStripMenuItem("Copy Cell", null, (s, e) => CopySelectedCell());
+      var menuCopyAll = new ToolStripMenuItem("Copy All Logs", null, (s, e) => CopyAllLogs());
+   contextMenuLogs.Items.AddRange(new ToolStripItem[] { menuCopyRow, menuCopyCell, new ToolStripSeparator(), menuCopyAll });
+
+    // Enhanced DataGridView initialization
+     dgvLogs = new DataGridView
+  {
+         Location = new Point(groupPadding, 83),
+    Width = grpLogs.Width - (groupPadding * 3),
+      Height = grpLogs.Height - 103,
+    BackgroundColor = Color.White,
+     BorderStyle = BorderStyle.FixedSingle,
+ RowHeadersVisible = false,
+ AllowUserToAddRows = false,
+    AllowUserToDeleteRows = false,
+    ReadOnly = true,
+         AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells,
+  SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+          ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.Single,
+     GridColor = Color.LightGray,
+     CellBorderStyle = DataGridViewCellBorderStyle.Single,
+         AlternatingRowsDefaultCellStyle = new DataGridViewCellStyle { BackColor = Color.FromArgb(250, 250, 250) },
+          EnableHeadersVisualStyles = false,
+    Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
+       ContextMenuStrip = contextMenuLogs
+         };
+
+    // Enhanced column configuration
+     var timeCol = new DataGridViewTextBoxColumn
+ {
+        Name = "Time",
+   HeaderText = "Time",
+       Width = 80,
+    DefaultCellStyle = new DataGridViewCellStyle
+     {
+         Format = "HH:mm:ss.fff"
+        }
+};
+
+            var durationCol = new DataGridViewTextBoxColumn
+   {
+       Name = "Duration",
+ HeaderText = "Duration",
+    Width = 90,
+     DefaultCellStyle = new DataGridViewCellStyle
+    {
+ Alignment = DataGridViewContentAlignment.MiddleRight
+ }
+            };
+
+   var dbCol = new DataGridViewTextBoxColumn
+        {
+    Name = "Database",
+     HeaderText = "Database",
+        Width = 120,
+   DefaultCellStyle = new DataGridViewCellStyle
+    {
+      Padding = new Padding(4, 0, 0, 0)
+   }
+   };
+
+          var typeCol = new DataGridViewTextBoxColumn
+     {
+      Name = "Type",
+HeaderText = "Type",
+  Width = 70
+     };
+
+      var messageCol = new DataGridViewTextBoxColumn
+  {
+    Name = "Message",
+     HeaderText = "Message",
+      AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
+   DefaultCellStyle = new DataGridViewCellStyle
+ {
+        Padding = new Padding(4, 0, 0, 0),
+       WrapMode = DataGridViewTriState.True
+    }
+      };
+
+   dgvLogs.Columns.AddRange(new DataGridViewColumn[]
+    {
+  timeCol,
+    durationCol,
+         dbCol,
+  typeCol,
+            messageCol
+          });
+
+        // Set column header style
+     dgvLogs.ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle
+            {
+  BackColor = Color.FromArgb(240, 240, 240),
+         ForeColor = Color.Black,
+      Font = new Font(dgvLogs.Font, FontStyle.Bold),
+       Padding = new Padding(4),
+    SelectionBackColor = Color.FromArgb(240, 240, 240)
+    };
+
+    dgvLogs.CellFormatting += DgvLogs_CellFormatting;
+        grpLogs.Controls.Add(dgvLogs);
+  this.Controls.Add(grpLogs);
+
+    // Add Status Strip
+  statusStrip = new StatusStrip();
+    statusLabel = new ToolStripStatusLabel("Ready")
+       {
+     Spring = true,
+         TextAlign = ContentAlignment.MiddleLeft
+      };
+  statusDatabaseCount = new ToolStripDropDownButton("📁 Databases: 0");
+   statusStrip.Items.Add(statusLabel);
+   statusStrip.Items.Add(statusDatabaseCount);
+     this.Controls.Add(statusStrip);
+ }

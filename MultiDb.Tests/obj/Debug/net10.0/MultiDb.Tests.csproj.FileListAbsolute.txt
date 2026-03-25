@@ -1,0 +1,7 @@
+C:\Users\BASEBS\source\repos\MultiDb\MultiDb.Tests\obj\Debug\net10.0\MultiDb.Tests.csproj.AssemblyReference.cache
+C:\Users\BASEBS\source\repos\MultiDb\MultiDb.Tests\obj\Debug\net10.0\MultiDb.Tests.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\BASEBS\source\repos\MultiDb\MultiDb.Tests\obj\Debug\net10.0\MultiDb.Tests.gentestingplatformentrypointinputcache.cache
+C:\Users\BASEBS\source\repos\MultiDb\MultiDb.Tests\obj\Debug\net10.0\MultiDb.Tests.genautoregisteredextensionsinputcache.cache
+C:\Users\BASEBS\source\repos\MultiDb\MultiDb.Tests\obj\Debug\net10.0\MultiDb.Tests.AssemblyInfoInputs.cache
+C:\Users\BASEBS\source\repos\MultiDb\MultiDb.Tests\obj\Debug\net10.0\MultiDb.Tests.AssemblyInfo.cs
+C:\Users\BASEBS\source\repos\MultiDb\MultiDb.Tests\obj\Debug\net10.0\MultiDb.Tests.csproj.CoreCompileInputs.cache
