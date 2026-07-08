@@ -136,7 +136,7 @@ namespace MultiDb
             this.Controls.Add(mainPanel);
 
             // Improved layout constants
-            const int labelWidth = 90;  // Increased to prevent truncation of longer labels
+            const int labelWidth = 110;  // Increased to prevent truncation of longer labels
             const int controlWidth = 220;
             const int columnSpacing = 10;
             const int spacing = 12;
@@ -195,20 +195,20 @@ namespace MultiDb
                 Width = profileWidth,
                 DropDownStyle = ComboBoxStyle.DropDownList,
                 Height = 26,
-                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
+                Anchor = AnchorStyles.Top | AnchorStyles.Left
             };
             cmbProfiles.SelectedIndexChanged += CmbProfiles_SelectedIndexChanged;
             toolTip.SetToolTip(cmbProfiles, "Select a saved connection profile");
             grpConnection.Controls.Add(cmbProfiles);
-
+ 
             btnSaveProfile = CreateIconButton("💾 Save", cmbProfiles.Right + 8, currentY - 2, 70, false);
-            btnSaveProfile.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btnSaveProfile.Anchor = AnchorStyles.Top | AnchorStyles.Left;
             btnSaveProfile.Click += BtnSaveProfile_Click;
             toolTip.SetToolTip(btnSaveProfile, "Save current connection as profile");
             grpConnection.Controls.Add(btnSaveProfile);
-
+ 
             btnDeleteProfile = CreateIconButton("🗑 Del", btnSaveProfile.Right + 5, currentY - 2, 60, false);
-            btnDeleteProfile.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btnDeleteProfile.Anchor = AnchorStyles.Top | AnchorStyles.Left;
             btnDeleteProfile.Click += BtnDeleteProfile_Click;
             toolTip.SetToolTip(btnDeleteProfile, "Delete selected profile");
             grpConnection.Controls.Add(btnDeleteProfile);
@@ -241,10 +241,10 @@ namespace MultiDb
                 Location = new Point(col2X, currentY),
                 Width = labelWidth,
                 TextAlign = ContentAlignment.MiddleRight,
-                Anchor = AnchorStyles.Top | AnchorStyles.Right
+                Anchor = AnchorStyles.Top | AnchorStyles.Left
             };
             grpConnection.Controls.Add(lblPort);
-
+ 
             txtPort = new TextBox
             {
                 Location = new Point(col2X + labelWidth, currentY),
@@ -252,7 +252,7 @@ namespace MultiDb
                 Height = 24,
                 BorderStyle = BorderStyle.FixedSingle,
                 Text = "5432",
-                Anchor = AnchorStyles.Top | AnchorStyles.Right
+                Anchor = AnchorStyles.Top | AnchorStyles.Left
             };
             toolTip.SetToolTip(txtPort, "PostgreSQL port number (default: 5432)");
             grpConnection.Controls.Add(txtPort);
@@ -264,7 +264,7 @@ namespace MultiDb
             {
                 Text = "Username:",
                 Location = new Point(col1X, currentY),
-                Width = 80,
+                Width = labelWidth,
                 TextAlign = ContentAlignment.MiddleRight
             };
             grpConnection.Controls.Add(lblUser);
@@ -283,12 +283,12 @@ namespace MultiDb
             {
                 Text = "Password:",
                 Location = new Point(col2X, currentY),
-                Width = 80,
+                Width = labelWidth,
                 TextAlign = ContentAlignment.MiddleRight,
-                Anchor = AnchorStyles.Top | AnchorStyles.Right
+                Anchor = AnchorStyles.Top | AnchorStyles.Left
             };
             grpConnection.Controls.Add(lblPassword);
-
+ 
             txtPassword = new TextBox
             {
                 Location = new Point(col2X + labelWidth, currentY),
@@ -296,22 +296,22 @@ namespace MultiDb
                 Height = 24,
                 BorderStyle = BorderStyle.FixedSingle,
                 UseSystemPasswordChar = true,
-                Anchor = AnchorStyles.Top | AnchorStyles.Right
+                Anchor = AnchorStyles.Top | AnchorStyles.Left
             };
             toolTip.SetToolTip(txtPassword, "Database password (will be saved locally)");
             grpConnection.Controls.Add(txtPassword);
-
+ 
             // Password toggle button
             btnTogglePassword = new Button
             {
                 Text = "👁",
-                Location = new Point(txtPassword.Right + 2, currentY - 1),
+                Location = new Point(txtPassword.Right + 2, currentY - 5),
                 Width = 36,
-                Height = 26,
+                Height = 35,
                 FlatStyle = FlatStyle.Flat,
                 Cursor = Cursors.Hand,
-                Font = new Font("Segoe UI", 11, FontStyle.Bold),
-                Anchor = AnchorStyles.Top | AnchorStyles.Right,
+                Font = new Font("Segoe UI Emoji", 10),
+                Anchor = AnchorStyles.Top | AnchorStyles.Left,
                 BackColor = Color.FromArgb(240, 240, 240),
                 ForeColor = Color.Black
             };
@@ -384,9 +384,9 @@ namespace MultiDb
 
             currentY += 36;
 
-            // DB Pattern
             AddLabelAndTextBox(grpQuery, "DB Pattern: *", ref lblDbPattern, ref txtDbPattern, groupPadding, currentY, queryLabelWidth, queryControlWidth - 102);
             txtDbPattern.PlaceholderText = "Examples: .*  |  ^tenant_.*  |  ^prod_db_\\d+$  |  test.*";
+            txtDbPattern.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             toolTip.SetToolTip(txtDbPattern, "Enter regex pattern to match databases\nExamples:\n  .*  (all databases)\n  ^tenant_.*  (starts with 'tenant_')\n  ^prod_db_\\d+$  (prod_db_1, prod_db_2, etc.)\n  test.*  (starts with 'test')");
 
             // Add preview databases button
@@ -395,6 +395,31 @@ namespace MultiDb
             btnPreviewDatabases.Click += BtnPreviewDatabases_Click;
             toolTip.SetToolTip(btnPreviewDatabases, "Preview databases matching the pattern");
             grpQuery.Controls.Add(btnPreviewDatabases);
+
+            currentY += 32;
+
+            // Add batch size control
+            lblBatchSize = new Label
+            {
+                Text = "Batch Size:",
+                Location = new Point(groupPadding, currentY),
+                Width = queryLabelWidth,
+                TextAlign = ContentAlignment.MiddleRight
+            };
+            grpQuery.Controls.Add(lblBatchSize);
+
+            numBatchSize = new NumericUpDown
+            {
+                Location = new Point(queryLabelWidth + groupPadding, currentY),
+                Width = 100,
+                Height = 24,
+                Minimum = 1,
+                Maximum = 10000,
+                Value = 10,
+                BorderStyle = BorderStyle.FixedSingle
+            };
+            toolTip.SetToolTip(numBatchSize, "Number of rows to process per batch operation");
+            grpQuery.Controls.Add(numBatchSize);
 
             currentY += 32;
 
@@ -455,7 +480,8 @@ namespace MultiDb
                 Multiline = true,
                 ScrollBars = ScrollBars.Vertical,
                 Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
-                Font = new Font("Consolas", 9)
+                Font = new Font("Consolas", 9),
+                MaxLength = 0
             };
             toolTip.SetToolTip(txtQuery, "Enter SQL query to execute on matched databases. Use @batchSize parameter if needed. Drag & drop SQL files here!");
             txtQuery.AllowDrop = true;
@@ -771,7 +797,69 @@ namespace MultiDb
             statusDatabaseCount = new ToolStripDropDownButton("📁 Databases: 0");
             statusStrip.Items.Add(statusLabel);
             statusStrip.Items.Add(statusDatabaseCount);
-            this.Controls.Add(statusStrip);  // Add directly to form, not mainPanel
+            this.Controls.Add(statusStrip);  //             // Handle resizing of the mainPanel to dynamically stretch GroupBoxes and prevent empty right side
+            mainPanel.Resize += (s, e) =>
+            {
+                int newWidth = mainPanel.ClientSize.Width - (groupPadding * 2) - 10;
+                if (newWidth > 400)
+                {
+                    grpConnection.Width = newWidth;
+                    grpQuery.Width = newWidth;
+                    pnlStatistics.Width = newWidth;
+                    grpLogs.Width = newWidth;
+                }
+            };
+
+            // Handle stretching 2-column layout of Connection Info controls to match window size nicely
+            grpConnection.Resize += (s, e) =>
+            {
+                int totalConnWidth = grpConnection.Width - (groupPadding * 2) - columnSpacing - 10;
+                int colWidth = totalConnWidth / 2;
+                int col1X_new = groupPadding;
+                int col2X_new = groupPadding + colWidth + columnSpacing;
+                int controlWidth_new = colWidth - labelWidth;
+
+                // Move Row 1 (Profile)
+                lblProfile.Left = col1X_new;
+                cmbProfiles.Left = col1X_new + labelWidth;
+                int profileWidth_new = totalConnWidth - labelWidth - 145;
+                cmbProfiles.Width = profileWidth_new;
+                btnSaveProfile.Left = cmbProfiles.Right + 8;
+                btnDeleteProfile.Left = btnSaveProfile.Right + 5;
+
+                // Move Row 2 (Host & Port)
+                lblHost.Left = col1X_new;
+                txtHost.Left = col1X_new + labelWidth;
+                txtHost.Width = controlWidth_new;
+
+                lblPort.Left = col2X_new;
+                txtPort.Left = col2X_new + labelWidth;
+                txtPort.Width = controlWidth_new;
+
+                // Move Row 3 (User & Password)
+                lblUser.Left = col1X_new;
+                txtUser.Left = col1X_new + labelWidth;
+                txtUser.Width = controlWidth_new;
+ 
+                lblPassword.Left = col2X_new;
+                txtPassword.Left = col2X_new + labelWidth;
+                txtPassword.Width = controlWidth_new - 38;
+                btnTogglePassword.Left = txtPassword.Right + 2;
+
+                // Move Row 4 (Buttons) - Right align to match the grid layout
+                btnTestConnection.Left = grpConnection.Width - groupPadding - 10 - btnTestConnection.Width;
+                btnSaveConn.Left = btnTestConnection.Left - 12 - btnSaveConn.Width;
+            };
+ 
+            // Handle equal width resizing of Execute and Cancel buttons
+            grpQuery.Resize += (s, e) =>
+            {
+                int newQueryControlWidth = grpQuery.Width - (groupPadding * 2) - queryLabelWidth - 10;
+                int newExecButtonWidth = (newQueryControlWidth - 8) / 2;
+                btnExecute.Width = newExecButtonWidth;
+                btnCancel.Width = newExecButtonWidth;
+                btnCancel.Left = btnExecute.Right + 8;
+            };
         }
 
         // Helper methods
@@ -1103,7 +1191,7 @@ namespace MultiDb
         {
             isPasswordVisible = !isPasswordVisible;
             txtPassword.UseSystemPasswordChar = !isPasswordVisible;
-
+ 
             if (isPasswordVisible)
             {
                 btnTogglePassword.Text = "🙈";

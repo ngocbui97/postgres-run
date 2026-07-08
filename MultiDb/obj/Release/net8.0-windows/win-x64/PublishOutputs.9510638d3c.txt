@@ -1,2 +1,0 @@
-C:\PROJECT_LCM\MultiDb\MultiDb\bin\Release\net8.0-windows\win-x64\publish\MultiDb.pdb
-C:\PROJECT_LCM\MultiDb\MultiDb\bin\Release\net8.0-windows\win-x64\publish\MultiDb.exe
